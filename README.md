@@ -4,6 +4,16 @@
 
 Infinite Mac-powered emulated Macs can also be embedded in other websites and controlled programmatically. See [the embedding guide](https://infinitemac.org/embed-docs) and [this blog post](https://blog.persistent.info/2025/07/infinite-mac-embedding.html) for more details.
 
+## Mac SE development (this fork)
+
+This fork adds tooling for writing software for a Macintosh SE and testing it
+here before copying it to real hardware:
+
+- [`se-dev-mcp/`](se-dev-mcp/README.md): an MCP server that lets Claude Code
+  boot an emulated Mac SE, insert disk images, click, type and take screenshots.
+- [`public/se-dev/harness.html`](public/se-dev/harness.html): the automation
+  page it drives.
+
 ## Development
 
 ### Getting Started

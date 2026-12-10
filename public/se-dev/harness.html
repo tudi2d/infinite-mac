@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<!--
+  Mac SE dev harness, driven by se-dev-mcp (see /se-dev-mcp/README.md).
+  Hosts the emulator in a same-origin /embed iframe so the embed control API
+  (mouse/keyboard/screen messages) can be used, and exposes window.seDev for
+  automation.
+
+  Query params: disk (default "System 6.0.8"), machine (default "Mac SE (Snow)").
+-->
+<html>
+    <head>
+        <meta charset="utf-8" />
+        <title>Mac SE dev harness</title>
+        <style>
+            body {
+                margin: 0;
+                background: #222;
+                display: flex;
+                gap: 16px;
+                padding: 16px;
+            }
+            iframe {
+                width: 512px;
+                height: 342px;
+                border: 0;
+            }
+            canvas {
+                image-rendering: pixelated;
+                outline: 1px solid #555;
+            }
+        </style>
+    </head>
+    <body>
+        <iframe id="mac" allow="cross-origin-isolated"></iframe>
+        <canvas id="screen" width="512" height="342"></canvas>
+        <script>
+            const params = new URLSearchParams(location.search);
+            const iframe = document.getElementById("mac");
+            const canvas = document.getElementById("screen");
+            const ctx = canvas.getContext("2d");
+
+            const embedParams = new URLSearchParams({
+                disk: params.get("disk") || "System 6.0.8",
+                machine: params.get("machine") || "Mac SE (Snow)",
+                screen_update_messages: "true",
+                screen_update_interval: "100",
+            });
+            iframe.src = "/embed?" + embedParams;
+
+            const state = {
+                loaded: false,
+                exited: false,
+                errors: [],
+                frames: 0,
+                lastFrameAt: 0,
+            };
+
+            window.addEventListener("message", e => {
+                if (e.source !== iframe.contentWindow) {
+                    return;
+                }
+                const event = e.data;
+                switch (event.type) {
+                    case "emulator_loaded":
+                        state.loaded = true;
+                        break;
+                    case "emulator_exited":
+                        state.exited = true;
+                        break;
+                    case "emulator_error":
+                        state.errors.push(event.error);
+                        break;
+                    case "emulator_screen": {
+                        const {data, width, height} = event;
+                        if (canvas.width !== width || canvas.height !== height) {
+                            canvas.width = width;
+                            canvas.height = height;
+                        }
+                        ctx.putImageData(new ImageData(data, width, height), 0, 0);
+                        state.frames++;
+                        state.lastFrameAt = Date.now();
+                        break;
+                    }
+                }
+            });
+
+            window.seDev = {
+                state,
+                send(event) {
+                    iframe.contentWindow.postMessage(event, "*");
+                },
+                /** PNG data URL of the last frame, scaled with nearest-neighbor. */
+                screenshot(scale = 1) {
+                    if (scale === 1) {
+                        return canvas.toDataURL("image/png");
+                    }
+                    const out = document.createElement("canvas");
+                    out.width = canvas.width * scale;
+                    out.height = canvas.height * scale;
+                    const outCtx = out.getContext("2d");
+                    outCtx.imageSmoothingEnabled = false;
+                    outCtx.drawImage(canvas, 0, 0, out.width, out.height);
+                    return out.toDataURL("image/png");
+                },
+                /**
+                 * Inserts a disk image the same way a user drag-and-drop does
+                 * (the embed API's emulator_load_disk only takes URLs that go
+                 * through the CD-ROM proxy).
+                 */
+                insertDisk(name, base64) {
+                    const w = iframe.contentWindow;
+                    const target = w.document.querySelector("canvas");
+                    if (!target) {
+                        throw new Error("Emulator screen not found");
+                    }
+                    const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+                    const file = new w.File([bytes], name);
+                    const dt = new w.DataTransfer();
+                    dt.items.add(file);
+                    for (const type of ["dragenter", "dragover", "drop"]) {
+                        target.dispatchEvent(
+                            new w.DragEvent(type, {
+                                bubbles: true,
+                                cancelable: true,
+                                dataTransfer: dt,
+                            })
+                        );
+                    }
+                },
+            };
+        </script>
+    </body>
+</html>

@@ -1,0 +1,13 @@
+{
+    "name": "se-dev-mcp",
+    "version": "0.1.0",
+    "private": true,
+    "description": "MCP server to run and debug classic Mac software on an emulated Mac SE (Infinite Mac)",
+    "type": "module",
+    "bin": {"se-dev-mcp": "server.mjs"},
+    "dependencies": {
+        "@modelcontextprotocol/sdk": "^1.32.2",
+        "playwright": "^1.66.0",
+        "zod": "^4.6.7"
+    }
+}

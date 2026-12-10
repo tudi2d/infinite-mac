@@ -61,3 +61,6 @@ Images/Saved HD.dsk
 Images/The Outside World.dsk
 Images/Infinite HD (NeXT).dsk
 Images/Infinite HD (BeOS).dsk
+
+# se-dev MCP server dependencies
+/se-dev-mcp/node_modules
